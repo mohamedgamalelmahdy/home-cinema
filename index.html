@@ -31,7 +31,7 @@ input{font-family:inherit}
 }
 .brand{display:flex;align-items:center;gap:10px;flex:0 0 auto}
 .logo{
-  font-size:20px;font-weight:800;letter-spacing:-.2px;
+  font-size:23px;font-weight:900;letter-spacing:-.3px;
   background:linear-gradient(90deg,#fff 20%,var(--gold));
   -webkit-background-clip:text;background-clip:text;color:transparent;
   white-space:nowrap;
@@ -285,12 +285,63 @@ button.logo{background:none;border:0;padding:0;cursor:pointer;text-align:right}
 }
 
 .catsHint{margin:-6px 28px 18px;font-size:13px;color:#8f8fa6}
+
+/* ---------- browse / tree ---------- */
+.browseTop{display:flex;align-items:center;gap:12px;padding:18px 28px 0}
+.crumbBar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+.crumb{background:none;border:0;color:#9a9aad;font-size:13.5px;padding:4px 2px;cursor:pointer;white-space:nowrap}
+.crumb:hover{color:#fff}
+.crumb.current{color:var(--gold);font-weight:700}
+.crumbBar .sep{color:#4a4a5e;font-size:12px}
+.browseHead{display:flex;align-items:baseline;gap:12px;padding:10px 28px 18px}
+.browseHead h1{margin:0;font-size:26px;letter-spacing:-.3px}
+.browseHead .n{font-size:12.5px;color:var(--muted)}
+.seasonHead{display:flex;align-items:center;gap:10px;margin:22px 28px 10px;font-size:16px;font-weight:700;color:#e9e9f2}
+.seasonHead .n{font-size:11.5px;color:#8b8ba2;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);padding:2px 9px;border-radius:999px}
+.epList{display:flex;flex-direction:column;gap:8px;padding:0 28px}
+.epRow{
+  display:flex;align-items:center;gap:16px;padding:8px 12px;border-radius:12px;text-align:right;
+  background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);transition:.16s;
+}
+.epRow:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18)}
+.epThumb{position:relative;width:132px;height:74px;border-radius:8px;overflow:hidden;flex:0 0 auto;background:var(--panel)}
+.epThumb img{width:100%;height:100%;object-fit:cover}
+.epThumb .epPlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);opacity:0;transition:.16s;color:#fff;font-size:18px}
+.epRow:hover .epThumb .epPlay{opacity:1}
+.epThumb .prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.2)}
+.epThumb .prog i{display:block;height:100%;background:var(--accent)}
+.epTxt{flex:1;min-width:0}
+.epTitle{font-size:15px;font-weight:700;color:#f2f2f6}
+.epSub{font-size:12.5px;color:#a9a9bd;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.epMeta{font-size:11.5px;color:#77778e;margin-top:3px}
+.epGo{color:#8a8aa0;font-size:14px;flex:0 0 auto}
+.emptyLine{color:#8f8fa6;font-size:14px;padding:10px 28px}
+@media (max-width:820px){
+  .browseTop,.browseHead,.seasonHead,.epList,.emptyLine{padding-inline:16px}
+  .seasonHead{margin:18px 16px 8px}
+  .epThumb{width:104px;height:60px}
+  .epTitle{font-size:13.5px}
+}
+
+/* ---------- categories dropdown ---------- */
+.menuPanel{
+  position:fixed;top:64px;right:0;left:0;z-index:60;max-height:76vh;overflow:auto;
+  background:linear-gradient(180deg,#13131c 0%,#0b0b11 100%);
+  border-bottom:1px solid rgba(255,255,255,.12);
+  box-shadow:0 34px 70px rgba(0,0,0,.7);
+  animation:menuIn .2s ease;
+}
+@keyframes menuIn{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}
+.logo .chev{display:inline-block;margin-inline-start:8px;font-size:12px;color:#8a8aa0;transition:transform .18s;vertical-align:middle}
+.logo.open .chev{transform:rotate(180deg);color:var(--gold)}
+.menuPanel .catGrid{padding-bottom:8px}
+.menuPanel .epList{padding-bottom:14px}
 </style>
 </head>
 <body>
 
 <header id="topbar">
-  <div class="brand"><button class="logo" id="logoBtn" title="كل الكاتوجريز">سينما<i> البشمهندس محمد</i></button></div>
+  <div class="brand"><button class="logo" id="logoBtn" title="افتح الكاتوجريز">سينما<i> البشمهندس محمد</i><span class="chev" id="logoChev">▾</span></button></div>
   <div class="searchwrap">
     <input id="search" type="search" placeholder="دوّر على فيلم أو مسرحية…" autocomplete="off" spellcheck="false">
     <span class="mag"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-4-4"/></svg></span>
@@ -350,24 +401,18 @@ button.logo{background:none;border:0;padding:0;cursor:pointer;text-align:right}
 
   <section id="rows"></section>
 
-  <section id="catsView" class="hidden">
-    <div class="viewHead">
-      <h1>الكاتوجريز</h1>
-      <span class="n" id="catsCount"></span>
-      <button class="btn" id="catsHome">← الرئيسية</button>
+  <div id="menuPanel" class="menuPanel hidden"><section id="browseView">
+    <div class="browseTop">
+      <div class="crumbBar" id="browseCrumb"></div>
+      <button class="btn" id="browseHome">← الرئيسية</button>
     </div>
-    <p class="catsHint">دوس على أي كاتوجري تشوف كل اللي فيها</p>
-    <div id="catsGrid" class="catGrid"></div>
-  </section>
-
-  <section id="catView" class="hidden">
-    <div class="viewHead">
-      <button class="btn" id="catBack">← الكاتوجريز</button>
-      <h1 id="catTitle"></h1>
-      <span class="n" id="catCount"></span>
+    <div class="browseHead">
+      <h1 id="browseTitle"></h1>
+      <span class="n" id="browseCount"></span>
     </div>
-    <div id="catGrid" class="grid"></div>
-  </section>
+    <div id="browseCats" class="catGrid hidden"></div>
+    <div id="browseEps" class="hidden"></div>
+  </section></div>
   <section id="searchResults" class="hidden"></section>
 
   <footer id="foot"></footer>
@@ -434,8 +479,8 @@ const state = {
   fileMap: new Map(), // uid -> File (this session, "pick files" route)
   subMap: new Map(),  // uid-without-ext -> File|handle
   scanning: false,
-  view: 'home',       // home | cats | cat
-  catKey: '',
+  view: 'home',       // home | browse
+  node: '',           // current tree node key ('' = root)
   heroPath: '',
   playerItem: null,
   saveTimer: 0
@@ -900,29 +945,7 @@ async function ensureFolderPermission(folder){
 /* ============================================================
    Rendering
    ============================================================ */
-function render(){
-  const items = state.items;
-  if (!items.length){ showWelcome(true); renderFoldersBtn(); return; }
-  showWelcome(false);
-  $('#count').textContent = items.length + ' حاجة في المكتبة';
 
-  if (state.view === 'cats'){ showOnly('cats'); renderCats(); }
-  else if (state.view === 'cat'){ showOnly('cat'); renderCat(); }
-  else { showOnly('home'); renderHero(items); renderRows(items); }
-
-  renderFoot();
-  renderFoldersBtn();
-}
-
-function showOnly(which){
-  const hero = $('#hero'), rows = $('#rows'), cats = $('#catsView'), cat = $('#catView');
-  const on = which === 'home';
-  if (on){ rows.classList.remove('hidden'); }
-  else { rows.classList.add('hidden'); hero.classList.add('hidden'); }
-  cats.classList.toggle('hidden', which !== 'cats');
-  cat.classList.toggle('hidden', which !== 'cat');
-  if (which === 'cats' || which === 'cat') hero.classList.add('hidden');
-}
 
 const WELCOME_DEFAULT = { h1: '', lead: '' };
 function showWelcome(on){
@@ -946,6 +969,291 @@ function pickHero(items){
   const unplayed = pool.filter(i => !i.progress);
   const arr = (unplayed.length ? unplayed : pool);
   return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function updateBanner(){
+  const missing = state.folders.filter(f => f.needsPerm);
+  $('#banner').classList.toggle('hidden', !missing.length);
+  if (missing.length) $('#bannerTxt').textContent = 'فيه ' + missing.length + ' فولدر محتاج إذن منك عشان أشغّل أفلامه.';
+}
+
+/* ============================================================
+   Tree: every folder inside a folder is a category inside it
+   ============================================================ */
+const AR_DIGITS = { '٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9' };
+function toAscii(s){ return String(s || '').replace(/[٠-٩۰-۹]/g, d => AR_DIGITS[d]); }
+
+const ORD_F = ['', 'الأولى','التانية','التالتة','الرابعة','الخامسة','السادسة','السابعة','التامنة','التاسعة'];
+const ORD_M = ['', 'الأول','التاني','التالت','الرابع','الخامس','السادس','السابع','التامن','التاسع'];
+const ORD_FC = ['', 'الحادية','التانية','التالتة','الرابعة','الخامسة','السادسة','السابعة','التامنة','التاسعة'];
+const ORD_MC = ['', 'الحادي','التاني','التالت','الرابع','الخامس','السادس','السابع','التامن','التاسع'];
+const TEENS_F = { 11:'الحادية عشر',12:'التانية عشر',13:'التالتة عشر',14:'الرابعة عشر',15:'الخامسة عشر',16:'السادسة عشر',17:'السابعة عشر',18:'التامنة عشر',19:'التاسعة عشر' };
+const TEENS_M = { 11:'الحادي عشر',12:'التاني عشر',13:'التالت عشر',14:'الرابع عشر',15:'الخامس عشر',16:'السادس عشر',17:'السابع عشر',18:'التامن عشر',19:'التاسع عشر' };
+const TENS = { 20:'العشرين',30:'التلاتين',40:'الأربعين',50:'الخمسين',60:'الستين',70:'السبعين',80:'التمانين',90:'التسعين' };
+
+function arabicOrdinal(n, masc){
+  n = Math.round(Number(n) || 0);
+  if (n < 1) return '';
+  if (n === 10) return masc ? 'العاشر' : 'العاشرة';
+  if (n < 10) return masc ? ORD_M[n] : ORD_F[n];
+  if (n < 20) return masc ? TEENS_M[n] : TEENS_F[n];
+  if (n === 100) return 'المية';
+  if (n > 100) return String(n);
+  const t = Math.floor(n/10)*10, o = n%10;
+  if (!o) return TENS[t];
+  return (masc ? ORD_MC[o] : ORD_FC[o]) + ' و' + TENS[t];
+}
+
+function epInfo(it){
+  const raw = toAscii(stripExt(baseName(it.rel || '')));
+  let season = null, ep = null, m;
+  if ((m = /s\s*(\d{1,2})\s*[\s._-]*e\s*(\d{1,3})/i.exec(raw)) || (m = /(\d{1,2})\s*x\s*(\d{1,3})/i.exec(raw))){ season = +m[1]; ep = +m[2]; }
+  if (ep === null && (m = /(?:الحلقه|الحلقة|حلقه|حلقة|episode|ep)\s*(\d{1,3})/i.exec(raw))) ep = +m[1];
+  if (season === null && (m = /(?:الموسم|موسم|season)\s*(\d{1,2})/i.exec(raw))) season = +m[1];
+  if (ep === null){
+    const nums = raw.match(/\d{1,3}/g);
+    if (nums) ep = +nums[nums.length - 1];
+  }
+  return { season, ep, raw };
+}
+
+const COLL = new Intl.Collator('ar', { numeric: true, sensitivity: 'base' });
+
+function buildTree(){
+  const nodes = new Map();
+  const mk = (key, name, parent, folderId, dir) => {
+    let n = nodes.get(key);
+    if (n) return n;
+    n = { key, name, parent, folderId, dir, children: [], items: [], count: 0, folder: null };
+    nodes.set(key, n);
+    if (parent) parent.children.push(n);
+    return n;
+  };
+  const roots = [];
+  for (const f of state.folders){
+    const n = mk(f.id + '|', f.name, null, f.id, '');
+    n.folder = f;
+    roots.push(n);
+  }
+  for (const it of state.items){
+    const root = nodes.get(it.folderId + '|');
+    if (!root) continue;
+    const parts = String(it.rel || '').split('/');
+    parts.pop();
+    let parent = root, dir = '';
+    for (const p of parts){
+      dir = dir ? dir + '/' + p : p;
+      parent = mk(it.folderId + '|' + dir, p, parent, it.folderId, dir);
+    }
+    parent.items.push(it);
+  }
+  const count = n => { n.count = n.items.length + n.children.reduce((a, c) => a + count(c), 0); return n.count; };
+  roots.forEach(count);
+  const sortRec = n => { n.children.sort((a, b) => COLL.compare(a.name, b.name)); n.children.forEach(sortRec); };
+  roots.forEach(sortRec);
+  return { nodes, roots };
+}
+
+function nodeByKey(key){
+  if (!key) return null;
+  return buildTree().nodes.get(key) || null;
+}
+
+function firstItem(node){
+  if (!node) return null;
+  const own = node.items.find(i => i.poster);
+  if (own) return own;
+  for (const c of node.children){ const f = firstItem(c); if (f) return f; }
+  return node.items[0] || null;
+}
+
+function nodeKind(n){
+  if (n.items.length && !n.children.length) return 'show';
+  if (n.items.length && n.children.length) return 'both';
+  return 'cat';
+}
+
+/* ---------- rendering ---------- */
+function render(){
+  const items = state.items;
+  if (!items.length){ showWelcome(true); renderFoldersBtn(); return; }
+  showWelcome(false);
+  $('#count').textContent = items.length + ' حاجة في المكتبة';
+
+  showOnly('home');
+  renderHero(items);
+  renderRows();
+  if (state.view === 'browse'){
+    $('#menuPanel').classList.remove('hidden');
+    $('#logoBtn').classList.add('open');
+    renderBrowse();
+  } else {
+    $('#menuPanel').classList.add('hidden');
+    $('#logoBtn').classList.remove('open');
+  }
+
+  renderFoot();
+  renderFoldersBtn();
+}
+
+function showOnly(){
+  // the home rows always stay behind the categories panel
+  $('#rows').classList.remove('hidden');
+}
+
+function nodeCardHTML(n){
+  const it = firstItem(n);
+  const poster = it && it.poster ? it.poster : '';
+  const kind = nodeKind(n);
+  return '<button class="card nodeCard" data-node="' + esc(n.key) + '">' +
+    '<div class="poster">' + (poster ? '<img loading="lazy" decoding="async" src="' + poster + '" alt="">' : '') +
+      '<div class="play">›</div>' +
+      (kind !== 'cat' ? '<div class="tag">' + (kind === 'both' ? 'مواسم' : 'مسلسل') + '</div>' : '') +
+    '</div>' +
+    '<div class="cTitle">' + esc(n.name) + '</div>' +
+    '<div class="cMeta">' + n.count + ' حاجة</div>' +
+  '</button>';
+}
+
+function renderRows(){
+  const t = buildTree();
+  const rows = [];
+  for (const root of t.roots){
+    if (!root.count) continue;
+    const kids = root.children.filter(c => c.count);
+    if (kids.length) rows.push({ title: root.name, key: root.key, nodes: kids });
+    else rows.push({ title: root.name, key: root.key, items: root.items.slice().sort((a,b) => COLL.compare(a.title, b.title)) });
+  }
+  if (rows.length > 1){
+    const recent = state.items.slice().sort((a,b) => (b.addedAt||0) - (a.addedAt||0)).slice(0, 16);
+    rows.unshift({ title: 'أضيف حديثًا', key: '__recent', items: recent });
+  }
+  $('#rows').innerHTML = rows.map(r =>
+    '<section class="rowWrap">' +
+      '<div class="rowHead"><h2>' + esc(r.title) + '</h2><span class="n">' + (r.nodes ? r.nodes.length : r.items.length) + '</span></div>' +
+      '<button class="arrow r" data-dir="1" aria-label="بعد">›</button>' +
+      '<button class="arrow l" data-dir="-1" aria-label="قبل">‹</button>' +
+      '<div class="rail">' + (r.nodes ? r.nodes.map(nodeCardHTML).join('') : r.items.map(cardHTML).join('')) + '</div>' +
+    '</section>'
+  ).join('');
+}
+
+function breadcrumbHTML(node){
+  const parts = ['<button class="crumb" data-node="">الرئيسية</button>'];
+  const chain = [];
+  let n = node;
+  while (n){ chain.unshift(n); n = n.parent; }
+  chain.forEach(c => {
+    parts.push('<span class="sep">›</span>');
+    parts.push('<button class="crumb' + (c === node ? ' current' : '') + '" data-node="' + esc(c.key) + '">' + esc(c.name) + '</button>');
+  });
+  return parts.join('');
+}
+
+function tileHTML(n){
+  const it = firstItem(n);
+  const poster = it && it.poster ? it.poster : '';
+  const kind = nodeKind(n);
+  const isSeason = !!(n.parent && n.parent.items.length);
+  const sub = isSeason ? (n.count + ' حلقة') : (n.count + ' حاجة' + (kind !== 'cat' ? ' · ' + (n.children.length ? n.children.length + ' موسم' : 'مسلسل') : ''));
+  return '<button class="catTile" data-node="' + esc(n.key) + '">' +
+    (poster ? '<div class="catBg" style="background-image:url(' + poster + ')"></div>' : '<div class="catBg"></div>') +
+    '<div class="catScrim"></div>' +
+    '<div class="catInfo"><div class="catName">' + esc(n.name) + '</div><div class="catSub">' + sub + '</div></div>' +
+  '</button>';
+}
+
+function episodeGroups(node){
+  const groups = [];
+  const childShows = node.children.filter(c => c.count);
+  if (childShows.length){
+    if (node.items.length) groups.push({ label: '', items: node.items.slice() });
+    for (const c of childShows) groups.push({ label: c.name, items: c.items.slice(), node: c });
+  } else {
+    const bySeason = new Map();
+    for (const it of node.items){
+      const s = epInfo(it).season;
+      const k = s || 0;
+      if (!bySeason.has(k)) bySeason.set(k, []);
+      bySeason.get(k).push(it);
+    }
+    [...bySeason.keys()].sort((a,b) => a-b).forEach(k => {
+      groups.push({ label: k ? 'الموسم ' + arabicOrdinal(k, true) : '', items: bySeason.get(k) });
+    });
+  }
+  for (const g of groups){
+    g.items.sort((a, b) => {
+      const ea = epInfo(a), eb = epInfo(b);
+      if (ea.ep !== null && eb.ep !== null && ea.ep !== eb.ep) return ea.ep - eb.ep;
+      if (ea.ep === null && eb.ep !== null) return 1;
+      if (ea.ep !== null && eb.ep === null) return -1;
+      return COLL.compare(a.title, b.title);
+    });
+  }
+  return groups;
+}
+
+function epRowHTML(it){
+  const info = epInfo(it);
+  const label = info.ep !== null ? 'الحلقة ' + arabicOrdinal(info.ep) : it.title;
+  const extra = info.ep !== null && it.title && norm(it.title) !== norm(label) ? it.title : '';
+  const pct = it.dur && it.progress ? Math.min(100, it.progress/it.dur*100) : 0;
+  return '<button class="epRow" data-uid="' + esc(it.uid) + '">' +
+    '<div class="epThumb">' + (it.poster ? '<img loading="lazy" src="' + it.poster + '" alt="">' : '') + '<span class="epPlay">▶</span>' +
+      (pct > 1 ? '<div class="prog"><i style="width:' + pct + '%"></i></div>' : '') + '</div>' +
+    '<div class="epTxt"><div class="epTitle">' + esc(label) + '</div>' +
+      (extra ? '<div class="epSub">' + esc(extra) + '</div>' : '') +
+      '<div class="epMeta">' + [fmtDur(it.dur), fmtSize(it.size)].filter(Boolean).join(' · ') + '</div></div>' +
+    '<span class="epGo">▶</span>' +
+  '</button>';
+}
+
+function renderBrowse(){
+  const node = nodeByKey(state.node);
+  const crumb = $('#browseCrumb');
+  const title = $('#browseTitle');
+  const tiles = $('#browseCats');
+  const eps = $('#browseEps');
+  const t = buildTree();
+
+  if (!node){
+    crumb.innerHTML = '<button class="crumb current" data-node="">الرئيسية</button>';
+    title.textContent = 'الكاتوجريز';
+    $('#browseCount').textContent = t.roots.filter(r => r.count).length + ' كاتوجري · ' + state.items.length + ' حاجة';
+    tiles.innerHTML = t.roots.filter(r => r.count).map(tileHTML).join('');
+    tiles.classList.remove('hidden');
+    eps.classList.add('hidden'); eps.innerHTML = '';
+    return;
+  }
+
+  crumb.innerHTML = breadcrumbHTML(node);
+  title.textContent = node.name;
+  const kind = nodeKind(node);
+  $('#browseCount').textContent = node.count + ' حاجة';
+
+  const kids = node.children.filter(c => c.count);
+  if (kids.length){ tiles.innerHTML = kids.map(tileHTML).join(''); tiles.classList.remove('hidden'); }
+  else { tiles.innerHTML = ''; tiles.classList.add('hidden'); }
+
+  if (node.items.length || kids.length){
+    const groups = episodeGroups(node);
+    eps.innerHTML = groups.map(g =>
+      (g.label ? '<h3 class="seasonHead">' + esc(g.label) + '<span class="n">' + g.items.length + '</span></h3>' : '') +
+      '<div class="epList">' + g.items.map(epRowHTML).join('') + '</div>'
+    ).join('');
+    eps.classList.remove('hidden');
+  } else {
+    eps.innerHTML = '<div class="emptyLine">مفيش حاجة جوه الفولدر ده.</div>';
+    eps.classList.remove('hidden');
+  }
+}
+
+function openNode(key){ state.view = 'browse'; state.node = key || ''; render(); }
+function openCats(){ state.view = 'browse'; state.node = ''; render(); }
+function closeMenu(){ state.view = 'home'; state.node = ''; render(); }
+function toggleMenu(){
+  if (state.view === 'browse') closeMenu();
+  else openCats();
 }
 
 function renderHero(items){
@@ -981,51 +1289,6 @@ function cardHTML(it){
   '</button>';
 }
 
-function buildRows(items){
-  // rows follow folder order; each folder's subfolders (or the folder itself) are rows
-  const rows = [];
-  for (const f of state.folders){
-    const mine = items.filter(i => i.folderId === f.id);
-    if (!mine.length) continue;
-    const cats = [];
-    const byCat = new Map();
-    for (const it of mine){
-      if (!byCat.has(it.cat)){ byCat.set(it.cat, []); cats.push(it.cat); }
-      byCat.get(it.cat).push(it);
-    }
-    cats.sort((a,b) => {
-      if (a === f.name) return -1;
-      if (b === f.name) return 1;
-      return byCat.get(b).length - byCat.get(a).length;
-    });
-    for (const c of cats) rows.push({ key: f.id + '|' + c, cat: c, title: c, folder: f, items: byCat.get(c).slice().sort((a,b)=>a.title.localeCompare(b.title,'ar')) });
-  }
-  // disambiguate identical row titles from different folders
-  const seen = new Map();
-  for (const r of rows) seen.set(r.title, (seen.get(r.title) || 0) + 1);
-  for (const r of rows) if (seen.get(r.title) > 1) r.title = r.title + ' · ' + r.folder.name;
-  return rows;
-}
-
-function renderRows(items){
-  const rows = buildRows(items);
-  const out = [];
-  if (rows.length > 1){
-    const recent = items.slice().sort((a,b) => (b.addedAt||0) - (a.addedAt||0)).slice(0, 16);
-    out.push({ title: 'أضيف حديثًا', items: recent, key: '__recent' });
-  }
-  rows.forEach((r, i) => out.push({ title: r.title, items: r.items, key: 'r' + i }));
-
-  $('#rows').innerHTML = out.map(r =>
-    '<section class="rowWrap" data-key="' + esc(r.key) + '">' +
-      '<div class="rowHead"><h2>' + esc(r.title) + '</h2><span class="n">' + r.items.length + '</span></div>' +
-      '<button class="arrow r" data-dir="1" aria-label="بعد">›</button>' +
-      '<button class="arrow l" data-dir="-1" aria-label="قبل">‹</button>' +
-      '<div class="rail">' + r.items.map(cardHTML).join('') + '</div>' +
-    '</section>'
-  ).join('');
-}
-
 function renderFoot(){
   const when = state.lastScanTime ? new Date(state.lastScanTime).toLocaleString('ar-EG', { day:'numeric', month:'long', hour:'2-digit', minute:'2-digit' }) : '';
   const names = state.folders.map(f => esc(f.name)).join(' · ');
@@ -1058,40 +1321,6 @@ function renderFoldersPanel(){
   }).join('');
 }
 
-function updateBanner(){
-  const missing = state.folders.filter(f => f.needsPerm);
-  $('#banner').classList.toggle('hidden', !missing.length);
-  if (missing.length) $('#bannerTxt').textContent = 'فيه ' + missing.length + ' فولدر محتاج إذن منك عشان أشغّل أفلامه.';
-}
-
-function renderCats(){
-  const rows = buildRows(state.items);
-  $('#catsCount').textContent = rows.length + ' كاتوجري · ' + state.items.length + ' حاجة';
-  $('#catsGrid').innerHTML = rows.map(r => {
-    const withPoster = r.items.find(i => i.poster);
-    const bg = withPoster ? withPoster.poster : '';
-    return '<button class="catTile" data-cat="' + esc(r.key) + '">' +
-      (bg ? '<div class="catBg" style="background-image:url(' + bg + ')"></div>' : '<div class="catBg"></div>') +
-      '<div class="catScrim"></div>' +
-      '<div class="catInfo"><div class="catName">' + esc(r.title) + '</div>' +
-      '<div class="catSub">' + r.items.length + ' حاجة' + (r.folder && r.title.indexOf(' · ') === -1 && r.folder.name !== r.title ? ' · ' + esc(r.folder.name) : '') + '</div></div>' +
-    '</button>';
-  }).join('');
-}
-
-function renderCat(){
-  const rows = buildRows(state.items);
-  let row = rows.find(r => r.key === state.catKey);
-  if (!row){ state.view = 'cats'; renderCats(); return; }
-  $('#catTitle').textContent = row.title;
-  $('#catCount').textContent = row.items.length + ' حاجة';
-  $('#catGrid').innerHTML = row.items.map(cardHTML).join('');
-}
-
-function openCats(){ state.view = 'cats'; state.catKey = ''; $('#search').value = ''; onSearch(''); render(); window.scrollTo(0, 0); }
-function openCat(key){ state.catKey = key; state.view = 'cat'; $('#search').value = ''; onSearch(''); render(); window.scrollTo(0, 0); }
-function goHome(){ state.view = 'home'; state.catKey = ''; render(); window.scrollTo(0, 0); }
-
 /* ---------------- search ---------------- */
 let searchTimer = 0;
 function onSearch(v){
@@ -1103,7 +1332,7 @@ function onSearch(v){
     return;
   }
   rows.classList.add('hidden'); hero.classList.add('hidden');
-  $('#catsView').classList.add('hidden'); $('#catView').classList.add('hidden');
+  $('#browseView').classList.add('hidden');
   results.classList.remove('hidden');
   const hits = state.items.filter(i => norm(i.title).includes(q) || norm(i.cat).includes(q));
   hits.sort((a,b) => {
@@ -1269,12 +1498,15 @@ function wire(){
 
   $('#search').addEventListener('input', e => { clearTimeout(searchTimer); const v = e.target.value; searchTimer = setTimeout(() => onSearch(v), 120); });
 
-  $('#logoBtn').addEventListener('click', openCats);
-  $('#catsHome').addEventListener('click', goHome);
-  $('#catBack').addEventListener('click', () => { state.view = 'cats'; render(); window.scrollTo(0, 0); });
-  $('#catsGrid').addEventListener('click', e => {
-    const t = e.target.closest('[data-cat]');
-    if (t) openCat(t.dataset.cat);
+  $('#logoBtn').addEventListener('click', toggleMenu);
+  $('#browseHome').addEventListener('click', closeMenu);
+  $('#browseCats').addEventListener('click', e => {
+    const t = e.target.closest('[data-node]');
+    if (t) openNode(t.dataset.node);
+  });
+  $('#browseCrumb').addEventListener('click', e => {
+    const t = e.target.closest('[data-node]');
+    if (t) openNode(t.dataset.node);
   });
 
   $('#heroPlay').addEventListener('click', e => {
@@ -1283,16 +1515,31 @@ function wire(){
   });
 
   document.addEventListener('click', e => {
+    const path = e.composedPath ? e.composedPath() : [];
+    const inPanel = path.indexOf($('#menuPanel')) !== -1;
+    const onLogo = path.indexOf($('#logoBtn')) !== -1;
+
+    const ep = e.target.closest('.epRow');
+    if (ep && ep.dataset.uid){ playItem(state.items.find(i => i.uid === ep.dataset.uid)); return; }
+
+    const nodeEl = e.target.closest('[data-node]');
+    if (nodeEl){ openNode(nodeEl.dataset.node); return; }
+
     const card = e.target.closest('.card');
     if (card && card.dataset.uid){
+      if (state.view === 'browse') closeMenu();
       playItem(state.items.find(i => i.uid === card.dataset.uid));
       return;
     }
+
     const arrow = e.target.closest('.arrow');
     if (arrow){
       const rail = arrow.parentElement.querySelector('.rail');
       rail.scrollBy({ left: (arrow.dataset.dir === '1' ? 1 : -1) * rail.clientWidth * 0.82 * -1, behavior: 'smooth' });
+      return;
     }
+
+    if (state.view === 'browse' && !inPanel && !onLogo) closeMenu();
   });
 
   $('#btnClose').addEventListener('click', closePlayer);
@@ -1318,6 +1565,7 @@ function wire(){
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape'){
       if (!$('#player').classList.contains('hidden')) closePlayer();
+      else if (state.view === 'browse') closeMenu();
       $('#modal').classList.add('hidden');
       $('#foldersModal').classList.add('hidden');
     }
