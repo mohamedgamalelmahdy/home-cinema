@@ -259,12 +259,38 @@ transition:transform .18s ease;background:none;
 #foldersList .warn{font-size:11.5px;color:var(--gold);border:1px solid rgba(240,192,90,.4);background:rgba(240,192,90,.1);padding:1px 8px;border-radius:999px}
 #foldersList .empty{color:#8f8fa6;font-size:13.5px;line-height:1.9;padding:6px 2px 2px}
 .btn.tiny{padding:6px 14px;font-size:12.5px;color:#ff9a86;border-color:rgba(232,64,42,.35)}
+
+/* ---------- categories ---------- */
+button.logo{background:none;border:0;padding:0;cursor:pointer;text-align:right}
+.viewHead{display:flex;align-items:center;gap:14px;padding:26px 28px 18px;flex-wrap:wrap}
+.viewHead h1{margin:0;font-size:24px;letter-spacing:-.3px}
+.viewHead .n{font-size:12.5px;color:var(--muted)}
+.viewHead .btn{margin-inline-start:auto}
+.catGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;padding:0 28px 30px}
+.catTile{
+  position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;padding:0;
+  border:1px solid rgba(255,255,255,.08);box-shadow:0 10px 26px rgba(0,0,0,.45);
+  transition:transform .18s ease,border-color .18s;
+}
+.catTile:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.28)}
+.catBg{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1.05)}
+.catScrim{position:absolute;inset:0;background:linear-gradient(0deg,rgba(6,6,10,.94) 4%,rgba(6,6,10,.45) 48%,rgba(6,6,10,.06) 100%)}
+.catInfo{position:absolute;inset:auto 0 0 0;padding:14px 16px;text-align:right}
+.catName{font-size:19px;font-weight:800;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.7)}
+.catSub{margin-top:3px;font-size:12px;color:#c9c9d8}
+@media (max-width:820px){
+  .viewHead{padding:18px 16px 14px}
+  .catGrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:0 16px 24px}
+  .catName{font-size:14px}
+}
+
+.catsHint{margin:-6px 28px 18px;font-size:13px;color:#8f8fa6}
 </style>
 </head>
 <body>
 
 <header id="topbar">
-  <div class="brand"><div class="logo">سينما<i> البشمهندس محمد</i></div></div>
+  <div class="brand"><button class="logo" id="logoBtn" title="كل الكاتوجريز">سينما<i> البشمهندس محمد</i></button></div>
   <div class="searchwrap">
     <input id="search" type="search" placeholder="دوّر على فيلم أو مسرحية…" autocomplete="off" spellcheck="false">
     <span class="mag"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-4-4"/></svg></span>
@@ -323,6 +349,25 @@ transition:transform .18s ease;background:none;
   </section>
 
   <section id="rows"></section>
+
+  <section id="catsView" class="hidden">
+    <div class="viewHead">
+      <h1>الكاتوجريز</h1>
+      <span class="n" id="catsCount"></span>
+      <button class="btn" id="catsHome">← الرئيسية</button>
+    </div>
+    <p class="catsHint">دوس على أي كاتوجري تشوف كل اللي فيها</p>
+    <div id="catsGrid" class="catGrid"></div>
+  </section>
+
+  <section id="catView" class="hidden">
+    <div class="viewHead">
+      <button class="btn" id="catBack">← الكاتوجريز</button>
+      <h1 id="catTitle"></h1>
+      <span class="n" id="catCount"></span>
+    </div>
+    <div id="catGrid" class="grid"></div>
+  </section>
   <section id="searchResults" class="hidden"></section>
 
   <footer id="foot"></footer>
@@ -389,6 +434,8 @@ const state = {
   fileMap: new Map(), // uid -> File (this session, "pick files" route)
   subMap: new Map(),  // uid-without-ext -> File|handle
   scanning: false,
+  view: 'home',       // home | cats | cat
+  catKey: '',
   heroPath: '',
   playerItem: null,
   saveTimer: 0
@@ -809,11 +856,24 @@ function render(){
   const items = state.items;
   if (!items.length){ showWelcome(true); renderFoldersBtn(); return; }
   showWelcome(false);
-  renderHero(items);
-  renderRows(items);
   $('#count').textContent = items.length + ' حاجة في المكتبة';
+
+  if (state.view === 'cats'){ showOnly('cats'); renderCats(); }
+  else if (state.view === 'cat'){ showOnly('cat'); renderCat(); }
+  else { showOnly('home'); renderHero(items); renderRows(items); }
+
   renderFoot();
   renderFoldersBtn();
+}
+
+function showOnly(which){
+  const hero = $('#hero'), rows = $('#rows'), cats = $('#catsView'), cat = $('#catView');
+  const on = which === 'home';
+  if (on){ rows.classList.remove('hidden'); }
+  else { rows.classList.add('hidden'); hero.classList.add('hidden'); }
+  cats.classList.toggle('hidden', which !== 'cats');
+  cat.classList.toggle('hidden', which !== 'cat');
+  if (which === 'cats' || which === 'cat') hero.classList.add('hidden');
 }
 
 function showWelcome(on){
@@ -880,7 +940,7 @@ function buildRows(items){
       if (b === f.name) return 1;
       return byCat.get(b).length - byCat.get(a).length;
     });
-    for (const c of cats) rows.push({ title: c, folder: f, items: byCat.get(c).slice().sort((a,b)=>a.title.localeCompare(b.title,'ar')) });
+    for (const c of cats) rows.push({ key: f.id + '|' + c, cat: c, title: c, folder: f, items: byCat.get(c).slice().sort((a,b)=>a.title.localeCompare(b.title,'ar')) });
   }
   // disambiguate identical row titles from different folders
   const seen = new Map();
@@ -946,6 +1006,34 @@ function updateBanner(){
   if (missing.length) $('#bannerTxt').textContent = 'فيه ' + missing.length + ' فولدر محتاج إذن منك عشان أشغّل أفلامه.';
 }
 
+function renderCats(){
+  const rows = buildRows(state.items);
+  $('#catsCount').textContent = rows.length + ' كاتوجري · ' + state.items.length + ' حاجة';
+  $('#catsGrid').innerHTML = rows.map(r => {
+    const withPoster = r.items.find(i => i.poster);
+    const bg = withPoster ? withPoster.poster : '';
+    return '<button class="catTile" data-cat="' + esc(r.key) + '">' +
+      (bg ? '<div class="catBg" style="background-image:url(' + bg + ')"></div>' : '<div class="catBg"></div>') +
+      '<div class="catScrim"></div>' +
+      '<div class="catInfo"><div class="catName">' + esc(r.title) + '</div>' +
+      '<div class="catSub">' + r.items.length + ' حاجة' + (r.folder && r.title.indexOf(' · ') === -1 && r.folder.name !== r.title ? ' · ' + esc(r.folder.name) : '') + '</div></div>' +
+    '</button>';
+  }).join('');
+}
+
+function renderCat(){
+  const rows = buildRows(state.items);
+  let row = rows.find(r => r.key === state.catKey);
+  if (!row){ state.view = 'cats'; renderCats(); return; }
+  $('#catTitle').textContent = row.title;
+  $('#catCount').textContent = row.items.length + ' حاجة';
+  $('#catGrid').innerHTML = row.items.map(cardHTML).join('');
+}
+
+function openCats(){ state.view = 'cats'; state.catKey = ''; $('#search').value = ''; onSearch(''); render(); window.scrollTo(0, 0); }
+function openCat(key){ state.catKey = key; state.view = 'cat'; $('#search').value = ''; onSearch(''); render(); window.scrollTo(0, 0); }
+function goHome(){ state.view = 'home'; state.catKey = ''; render(); window.scrollTo(0, 0); }
+
 /* ---------------- search ---------------- */
 let searchTimer = 0;
 function onSearch(v){
@@ -953,10 +1041,11 @@ function onSearch(v){
   const results = $('#searchResults'), rows = $('#rows'), hero = $('#hero');
   if (!q){
     results.classList.add('hidden'); results.innerHTML = '';
-    if (state.items.length){ rows.classList.remove('hidden'); hero.classList.remove('hidden'); }
+    if (state.items.length) render();
     return;
   }
   rows.classList.add('hidden'); hero.classList.add('hidden');
+  $('#catsView').classList.add('hidden'); $('#catView').classList.add('hidden');
   results.classList.remove('hidden');
   const hits = state.items.filter(i => norm(i.title).includes(q) || norm(i.cat).includes(q));
   hits.sort((a,b) => {
@@ -1121,6 +1210,14 @@ function wire(){
   $('#dirInput').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
 
   $('#search').addEventListener('input', e => { clearTimeout(searchTimer); const v = e.target.value; searchTimer = setTimeout(() => onSearch(v), 120); });
+
+  $('#logoBtn').addEventListener('click', openCats);
+  $('#catsHome').addEventListener('click', goHome);
+  $('#catBack').addEventListener('click', () => { state.view = 'cats'; render(); window.scrollTo(0, 0); });
+  $('#catsGrid').addEventListener('click', e => {
+    const t = e.target.closest('[data-cat]');
+    if (t) openCat(t.dataset.cat);
+  });
 
   $('#heroPlay').addEventListener('click', e => {
     const uid = e.currentTarget.dataset.uid;
