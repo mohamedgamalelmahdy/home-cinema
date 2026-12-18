@@ -443,17 +443,44 @@ const state = {
 
 /* ---------------- IndexedDB ---------------- */
 let _db = null;
+const DB_NAME = 'sinama-home';
+const DB_VERSION = 3;      // bump + add a migration step whenever the shape changes
+const SCHEMA = 3;
+
+/* Opens the database and migrates anything older into the current shape.
+   Rule: a saved library is never dropped. Every record is carried over. */
 function db(){
   if (_db) return Promise.resolve(_db);
   return new Promise((res, rej) => {
-    const r = indexedDB.open('sinama-home', 2);
+    const r = indexedDB.open(DB_NAME, DB_VERSION);
     r.onupgradeneeded = () => {
-      const d = r.result;
-      if (!d.objectStoreNames.contains('items')) d.createObjectStore('items', { keyPath: 'uid' });
+      const d = r.result, tx = r.transaction;
       if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+      if (!d.objectStoreNames.contains('items')){
+        d.createObjectStore('items', { keyPath: 'uid' });
+        return;
+      }
+      // existing items store: rebuild it keyed by uid, carrying every record across
+      const old = tx.objectStore('items');
+      const carried = [];
+      const req = old.openCursor();
+      req.onsuccess = ev => {
+        const cur = ev.target.result;
+        if (cur){ carried.push(cur.value); cur.continue(); return; }
+        d.deleteObjectStore('items');
+        const store = d.createObjectStore('items', { keyPath: 'uid' });
+        for (const rec of carried){
+          const rel = rec.rel || rec.path || '';
+          const folderId = rec.folderId || 'legacy';
+          const uid = (rec.uid && rec.folderId) ? rec.uid : (folderId + '::' + rel);
+          store.put(Object.assign({}, rec, { uid, folderId, rel }));
+        }
+      };
+      req.onerror = () => { /* leave the old store rather than lose it */ };
     };
     r.onsuccess = () => { _db = r.result; res(_db); };
     r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(new Error('blocked'));
   });
 }
 const wrap = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -463,8 +490,17 @@ const idbDel   = keys => db().then(d => { const s = d.transaction('items','readw
 const idbClear = () => db().then(d => { d.transaction('items','readwrite').objectStore('items').clear(); d.transaction('kv','readwrite').objectStore('kv').delete('folders'); });
 const kvGet    = k => db().then(d => wrap(d.transaction('kv').objectStore('kv').get(k)));
 const kvPut    = (k, v) => db().then(d => wrap(d.transaction('kv','readwrite').objectStore('kv').put(v, k)));
+let saveBroken = false;
 function saveItem(it){
-  return idbPut(it).catch(() => idbPut(Object.assign({}, it, { handle: null })).catch(() => {}));
+  return idbPut(it)
+    .catch(() => idbPut(Object.assign({}, it, { handle: null })))
+    .catch(err => {
+      if (!saveBroken){
+        saveBroken = true;
+        console.error('library save failed', err);
+        toast('فيه مشكلة في حفظ المكتبة على المتصفح — جرّب تحديث الصفحة', 5000);
+      }
+    });
 }
 function saveFolders(){
   const plain = state.folders.map(f => ({ id: f.id, name: f.name, handle: f.handle || null, addedAt: f.addedAt }));
@@ -772,6 +808,18 @@ async function addFolder(){
     $('#dirInput').click();
     return;
   }
+  const sameName = state.folders.find(f => f.name === (dir.name || ''));
+  if (sameName){
+    const again = confirm('فولدر «' + sameName.name + '» موجود في المكتبة بالفعل.\nأعيد قراءته من غير ما أضيفه مرتين؟');
+    if (!again) return;
+    sameName.handle = dir;
+    sameName.needsPerm = false;
+    await saveFolders();
+    const againN = await scanFolder(sameName);
+    renderFoldersBtn();
+    if (againN) toast('اتقرا ' + sameName.name + ' — ' + againN + ' حاجة');
+    return;
+  }
   const folder = { id: 'f' + Date.now().toString(36), name: dir.name || 'فولدر', handle: dir, addedAt: Date.now() };
   state.folders.push(folder);
   await saveFolders();
@@ -876,10 +924,20 @@ function showOnly(which){
   if (which === 'cats' || which === 'cat') hero.classList.add('hidden');
 }
 
+const WELCOME_DEFAULT = { h1: '', lead: '' };
 function showWelcome(on){
   $('#welcome').classList.toggle('hidden', !on);
   $('#foot').style.display = on ? 'none' : '';
-  if (on){ $('#hero').classList.add('hidden'); $('#rows').innerHTML = ''; $('#count').textContent = ''; }
+  if (on){
+    $('#hero').classList.add('hidden'); $('#rows').innerHTML = ''; $('#count').textContent = '';
+    const h1 = $('#welcome h1'), lead = $('#welcome .lead');
+    if (!WELCOME_DEFAULT.h1){ WELCOME_DEFAULT.h1 = h1.textContent; WELCOME_DEFAULT.lead = lead.textContent; }
+    const lost = state.folders.length > 0;
+    h1.textContent = lost ? 'مكتبتك محفوظة' : WELCOME_DEFAULT.h1;
+    lead.textContent = lost
+      ? 'فولدراتك لسه مسجلة على الجهاز، بس المتصفح مش مسموح له يقراها دلوقتي. دوس «الفولدرات» وشوفهم — أول ما توافق على الوصول هترجع كل حاجة زي ما كانت.'
+      : WELCOME_DEFAULT.lead;
+  }
 }
 
 function pickHero(items){
@@ -1274,9 +1332,43 @@ async function boot(){
   let items = [], folders = [];
   try { items = await idbAll(); } catch(e){ items = []; }
   try { folders = (await kvGet('folders')) || []; } catch(e){ folders = []; }
+  if (!Array.isArray(folders)) folders = [];
+
+  // --- carry a library saved by an older build into the folder list ---
+  let migrated = false;
+
+  // 1. the very first version stored one root folder under 'dir' / 'rootName'
+  const hasLegacy = items.some(i => i.folderId === 'legacy');
+  if (hasLegacy && !folders.some(f => f.id === 'legacy')){
+    const dir = await kvGet('dir').catch(() => null);
+    const rootName = (await kvGet('rootName').catch(() => '')) || 'مكتبتي';
+    folders.unshift({ id: 'legacy', name: rootName, handle: dir || null, addedAt: 0 });
+    migrated = true;
+  }
+  // 2. items whose folder record is missing still get a folder, never dropped
+  const known = new Set(folders.map(f => f.id));
+  const orphans = [...new Set(items.filter(i => i.folderId && !known.has(i.folderId)).map(i => i.folderId))];
+  for (const fid of orphans){
+    folders.push({ id: fid, name: 'مكتبة محفوظة', handle: null, addedAt: 0 });
+    migrated = true;
+  }
+  // 3. fill in anything an older record lacked
+  for (const it of items){
+    if (!it.rel && it.path) it.rel = it.path;
+    if (!it.cat){
+      const f = folders.find(x => x.id === it.folderId);
+      it.cat = f ? categoryFor(f, it.rel || '') : 'مكتبة';
+    }
+    if (!it.uid) it.uid = (it.folderId || 'legacy') + '::' + (it.rel || '');
+  }
+
   state.items = items;
   state.folders = folders;
   state.lastScanTime = (await kvGet('lastScan').catch(() => 0)) || 0;
+  if (migrated){
+    await saveFolders();
+    try { await kvPut('schema', SCHEMA); } catch(e){}
+  }
 
   // restore permissions quietly
   for (const f of state.folders){
@@ -1290,7 +1382,34 @@ async function boot(){
   updateBanner();
 
   if (items.length) render();
+  else if (state.folders.length){
+    // folders are saved but their items are not: rebuild them from the folders themselves
+    showWelcome(false);
+    $('#welcome').classList.add('hidden');
+    setProgress(1, 2, 'بسترجع المكتبة…');
+    await rebuildMissing();
+    hideProgress();
+    if (state.items.length) render(); else { showWelcome(true); updateBanner(); }
+  }
   else showWelcome(true);
+}
+
+/* Rescan every folder that has no items but still has a handle.
+   Used on open to heal a library whose items were lost while the folders survived. */
+async function rebuildMissing(){
+  let healed = 0;
+  for (const f of state.folders){
+    const have = state.items.some(i => i.folderId === f.id);
+    if (have || !f.handle) continue;
+    try {
+      const st = await f.handle.queryPermission({ mode: 'read' });
+      if (st !== 'granted'){ f.needsPerm = true; continue; }
+      f.needsPerm = false;
+      healed += await scanFolder(f);
+    } catch(e){ f.needsPerm = true; }
+  }
+  updateBanner();
+  return healed;
 }
 
 /* ---------------- demo library (look only) ---------------- */
